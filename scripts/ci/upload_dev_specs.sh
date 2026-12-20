@@ -5,6 +5,11 @@
 #   - patches only the changed integrations' entries in index.json
 #   - skips port-app-config schema generation (requires a built image)
 #
+# Definitions other than spec.json (port_app_config*, factory_executor, actions; see
+# scripts/ci/integration_definition_files.txt) are produced by `ocean definitions export`
+# from a built image, so they are not uploaded here. For dev, publish them from the running
+# integration instead (OCEAN__DEFINITIONS_PUBLISH__MODE=dev).
+#
 # Usage:
 #   upload_dev_specs.sh <spec_file_list>
 #

@@ -200,6 +200,28 @@ class MetricsSettings(BaseOceanModel):
     webhook_url: str | None = Field(default=None)
 
 
+DefinitionsPublishMode = Literal["off", "auto", "dev"]
+
+
+class DefinitionsPublishSettings(BaseOceanModel):
+    """Runtime publishing of the integration's definitions to Port.
+
+    ``off``  never publishes (default).
+    ``dev``  always publishes with the package version.
+    ``auto`` publishes only when the (type, version) is not in the catalog.
+
+    Until the real Port endpoint exists, any mode other than ``off`` also needs
+    ``api_url`` (a fake API); without it nothing is published.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    mode: DefinitionsPublishMode = Field(default="off")
+    api_url: str | None = Field(default=None)
+    max_attempts: int = Field(default=5, ge=1)
+    initial_backoff_seconds: float = Field(default=2.0, ge=0)
+
+
 class StreamingSettings(BaseOceanModel):
     model_config = ConfigDict(extra="allow")
 
@@ -432,6 +454,9 @@ class IntegrationConfiguration(BaseOceanSettings):
     )
     delete_entities_max_batch_size: int = 1000
     streaming: StreamingSettings = Field(default_factory=StreamingSettings)
+    definitions_publish: DefinitionsPublishSettings = Field(
+        default_factory=DefinitionsPublishSettings
+    )
     actions_processor: ActionsProcessorSettings = Field(
         default_factory=ActionsProcessorSettings
     )

@@ -5,6 +5,7 @@ import threading
 from contextlib import asynccontextmanager
 from typing import Any
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, FastAPI
@@ -26,6 +27,8 @@ from port_ocean.context.ocean import (
 )
 from port_ocean.core.handlers.actions.execution_manager import ExecutionManager
 from port_ocean.core.handlers.resync_state_updater import ResyncStateUpdater
+from port_ocean.core.integration_definitions.api_client import DefinitionsApiClient
+from port_ocean.core.integration_definitions.publisher import DefinitionPublisher
 from port_ocean.core.handlers.webhook.processor_manager import (
     LiveEventsProcessorManager,
 )
@@ -157,10 +160,12 @@ class Ocean:
 
         self.app_initialized = False
         self._status_heartbeat_task: asyncio.Task[None] | None = None
+        self._definitions_publish_task: asyncio.Task[None] | None = None
 
         if self.config.event_listener.should_resync:
             signal_handler.register(self._report_resync_aborted, priority=100)
         signal_handler.register(self._stop_status_heartbeat, priority=90)
+        signal_handler.register(self._stop_definitions_publish, priority=90)
 
     def _warn_non_default_ssl_settings(self) -> None:
         for label, client_ssl in (
@@ -218,6 +223,49 @@ class Ocean:
             except asyncio.CancelledError:
                 pass
             self._status_heartbeat_task = None
+
+    async def _stop_definitions_publish(self) -> None:
+        if self._definitions_publish_task is not None:
+            self._definitions_publish_task.cancel()
+            try:
+                await self._definitions_publish_task
+            except asyncio.CancelledError:
+                pass
+            self._definitions_publish_task = None
+
+    def _start_definitions_publish(self) -> None:
+        """Publish the integration's definitions in the background.
+
+        Does nothing when ``definitions_publish.mode`` is ``off``. Never raises
+        and never delays startup: failures are logged as warnings.
+        """
+        settings = self.config.definitions_publish
+        if settings.mode == "off":
+            return
+
+        async def publish() -> None:
+            try:
+                api_client = (
+                    DefinitionsApiClient(
+                        self.port_client.client,
+                        settings.api_url,
+                        self.port_client.auth.headers,
+                    )
+                    if settings.api_url
+                    else None
+                )
+                await DefinitionPublisher(settings, api_client).publish_all(
+                    type(self.integration),
+                    Path("."),
+                    self.config.integration.type,
+                    __integration_version__,
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                logger.warning(f"Publishing integration definitions failed: {e}")
+
+        self._definitions_publish_task = asyncio.create_task(publish())
 
     def _get_caching_provider(self) -> CacheProvider:
         if self.config.caching_storage_mode:
@@ -406,6 +454,7 @@ class Ocean:
                     self.config.centralized_rate_limiter,
                     org_id=org_id,
                 )
+                self._start_definitions_publish()
                 await self.integration.start()
                 await self._register_addons()
                 await self._setup_status_heartbeat()
