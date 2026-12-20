@@ -265,11 +265,16 @@ jobs:
           mkdir -p "$staging_root"
           : >"$candidates_file"
 
-          # Definition files published next to spec.json, one per line, as
-          # "<definition type><TAB><file name>". Kept in sync with the ocean registry by a test.
-          definitions_file="scripts/ci/integration_definition_files.txt"
-          definition_types=$(cut -f1 "$definitions_file" | paste -sd, -)
-          definition_file_names=$(cut -f2 "$definitions_file")
+          # Uploads the definitions exported into <staging dir>/definitions, except
+          # spec.json, which is staged and uploaded separately.
+          upload_definitions() {
+              local definition
+              for definition in "$1"/definitions/*.json; do
+                  [[ -f "$definition" && "$(basename "$definition")" != spec.json ]] || continue
+                  aws s3 cp "$definition" "s3://$aws_s3_bucket/$2/$(basename "$definition")"
+                  echo "Successfully uploaded $2/$(basename "$definition") to s3 bucket."
+              done
+          }
 
           # Only the integrations that were released in this workflow run.
           echo "$INTEGRATIONS_MATRIX" | jq -r '.[]' >file_list.txt
@@ -292,14 +297,13 @@ jobs:
               integration_spec="$staging_dir/spec.json"
               jq --arg type "$type" --arg version "$version" '. + {type: $type, version: $version}' "$file" >"$integration_spec"
 
-              # Every definition the integration publishes besides spec.json (see
-              # scripts/ci/integration_definition_files.txt) is produced by one export.
               # Images built with an older ocean core only know the schema commands.
+              mkdir -p "$staging_dir/definitions"
               EXPORT_CLI_COMMANDS=(
                 docker run --platform linux/amd64 --rm
-                  -v "$(pwd)/$staging_dir":/artifacts
+                  -v "$(pwd)/$staging_dir/definitions":/artifacts
                   "ghcr.io/port-labs/port-ocean-$type:$version"
-                  sh -c "ocean definitions export -o /artifacts --only $definition_types || \
+                  sh -c "ocean definitions export -o /artifacts || \
                           (ocean port-app-config schema -o /artifacts/port_app_config.json && \
                            ocean port-app-config schema -f ui -o /artifacts/port_app_config.ui.json)"
                 )
@@ -337,14 +341,7 @@ jobs:
               aws s3 cp "$integration_spec" "s3://$aws_s3_bucket/$integration_spec_dest"
               echo "Successfully uploaded $integration_spec_dest to s3 bucket."
 
-              # Versioned definitions: whatever the export produced for this integration.
-              while IFS= read -r definition_file; do
-                  [[ -n "$definition_file" ]] || continue
-                  if [[ -f "$staging_dir/$definition_file" ]]; then
-                      aws s3 cp "$staging_dir/$definition_file" "s3://$aws_s3_bucket/$version_folder/$definition_file"
-                      echo "Successfully uploaded $version_folder/$definition_file to s3 bucket."
-                  fi
-              done <<<"$definition_file_names"
+              upload_definitions "$staging_dir" "$version_folder"
 
               latest_version=$(jq --arg type "$type" -r '.[] | select(.type == $type) | .version' "$index_file")
 
@@ -373,13 +370,7 @@ jobs:
                     echo "Successfully uploaded $type/examples/ to s3 bucket."
                 fi
 
-                while IFS= read -r definition_file; do
-                    [[ -n "$definition_file" ]] || continue
-                    if [[ -f "$staging_dir/$definition_file" ]]; then
-                        aws s3 cp "$staging_dir/$definition_file" "s3://$aws_s3_bucket/$integration_folder/$definition_file"
-                        echo "Successfully uploaded $integration_folder/$definition_file to s3 bucket."
-                    fi
-                done <<<"$definition_file_names"
+                upload_definitions "$staging_dir" "$integration_folder"
 
                 aws s3 cp "$index_file" "s3://$aws_s3_bucket/$index_file"
                 echo "Successfully uploaded $index_file to s3 bucket."

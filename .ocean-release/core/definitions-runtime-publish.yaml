@@ -1,3 +1,3 @@
 bump: minor
 changelog-type: feature
-changelog: Integrations can publish their definitions to Port at runtime through the new `OCEAN__DEFINITIONS_PUBLISH__*` settings (off by default). The release workflow now exports every definition with a single `ocean definitions export` and uploads them to S3, and a new integration-definitions-export workflow checks the export on pull requests
+changelog: Integrations can publish their definitions to Port at runtime through the new `OCEAN__DEFINITIONS_PUBLISH__*` settings (off by default). The release workflow now exports every definition with a single `ocean definitions export` and uploads them to S3, and the Port App Config Schema pull request check runs the same export

@@ -22,7 +22,6 @@ from port_ocean.core.integration_definitions.api_client import (
 from port_ocean.core.integration_definitions.registry import (
     DEFINITIONS,
     IntegrationDefinitionSpec,
-    build_definition,
 )
 from port_ocean.core.integrations.base import BaseIntegration
 
@@ -35,70 +34,54 @@ class PublishResult:
     published: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
 
-    @property
-    def ok(self) -> bool:
-        return self.skipped_reason is None and not self.failed
-
 
 class DefinitionPublisher:
     def __init__(
         self,
         settings: DefinitionsPublishSettings,
-        api_client: DefinitionsApiClient | None,
+        api_client: DefinitionsApiClient,
         sleep: Sleep = asyncio.sleep,
-        registry: dict[str, IntegrationDefinitionSpec] | None = None,
+        registry: dict[str, IntegrationDefinitionSpec] = DEFINITIONS,
     ) -> None:
         self._settings = settings
         self._api_client = api_client
         self._sleep = sleep
-        self._registry = DEFINITIONS if registry is None else registry
+        self._registry = registry
 
-    async def _should_publish(
-        self, integration_type: str, version: str
-    ) -> tuple[bool, str | None]:
-        mode = self._settings.mode
-        if mode == "off":
-            return False, "mode is off"
-        if self._api_client is None or not self._settings.api_url:
-            logger.warning(
-                "Definitions publishing is enabled but no definitions_publish.api_url "
-                "is configured, skipping"
-            )
-            return False, "no api_url"
+    async def _skip_reason(self, integration_type: str, version: str) -> str | None:
+        """Why nothing should be published, or None to publish."""
+        if self._settings.mode == "off":
+            return "mode is off"
         if not version:
             logger.warning("Could not determine the integration version, skipping")
-            return False, "no version"
-        if mode == "dev":
-            return True, None
+            return "no version"
+        if self._settings.mode == "dev":
+            return None
         in_catalog = await self._api_client.is_in_catalog(integration_type, version)
         if in_catalog is None:
             logger.warning(
                 f"Could not tell whether {integration_type}@{version} is in the "
                 "catalog, skipping definitions publishing"
             )
-            return False, "catalog probe failed"
-        if in_catalog:
-            return False, "version is in the catalog"
-        return True, None
+            return "catalog probe failed"
+        return "version is in the catalog" if in_catalog else None
 
     async def _put_with_retry(
         self,
-        api_client: DefinitionsApiClient,
         integration_type: str,
         definition_type: str,
         version: str,
         content: dict[str, Any],
     ) -> bool:
-        attempts = max(1, self._settings.max_attempts)
         delay = self._settings.initial_backoff_seconds
-        for attempt in range(1, attempts + 1):
+        for attempt in range(1, self._settings.max_attempts + 1):
             try:
-                await api_client.put_definition(
+                await self._api_client.put_definition(
                     integration_type, definition_type, version, content
                 )
                 return True
             except DefinitionsApiError as error:
-                if not error.retryable or attempt == attempts:
+                if not error.retryable or attempt == self._settings.max_attempts:
                     logger.warning(
                         f"Failed to publish definition '{definition_type}' "
                         f"after {attempt} attempt(s): {error}"
@@ -119,15 +102,13 @@ class DefinitionPublisher:
         integration_type: str,
         version: str,
     ) -> PublishResult:
-        should_publish, reason = await self._should_publish(integration_type, version)
-        if not should_publish:
+        if reason := await self._skip_reason(integration_type, version):
             return PublishResult(skipped_reason=reason)
-        assert self._api_client is not None
 
         result = PublishResult()
         for definition in self._registry.values():
             try:
-                content = build_definition(definition, integration_class, path)
+                content = definition.build(integration_class, path)
             except Exception as error:
                 logger.warning(
                     f"Failed to build definition '{definition.type}': {error}"
@@ -137,7 +118,7 @@ class DefinitionPublisher:
             if content is None:
                 continue
             if await self._put_with_retry(
-                self._api_client, integration_type, definition.type, version, content
+                integration_type, definition.type, version, content
             ):
                 result.published.append(definition.type)
             else:

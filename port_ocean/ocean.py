@@ -242,18 +242,18 @@ class Ocean:
         settings = self.config.definitions_publish
         if settings.mode == "off":
             return
+        if not settings.api_url:
+            logger.warning(
+                "Definitions publishing is enabled but no definitions_publish.api_url "
+                "is configured, skipping"
+            )
+            return
+        api_client = DefinitionsApiClient(
+            self.port_client.client, settings.api_url, self.port_client.auth.headers
+        )
 
         async def publish() -> None:
             try:
-                api_client = (
-                    DefinitionsApiClient(
-                        self.port_client.client,
-                        settings.api_url,
-                        self.port_client.auth.headers,
-                    )
-                    if settings.api_url
-                    else None
-                )
                 await DefinitionPublisher(settings, api_client).publish_all(
                     type(self.integration),
                     Path("."),

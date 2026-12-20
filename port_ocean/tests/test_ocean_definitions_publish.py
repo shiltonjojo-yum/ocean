@@ -55,6 +55,19 @@ async def test_mode_off_does_not_start_a_publish_task() -> None:
     publisher.assert_not_called()
 
 
+async def test_mode_without_api_url_does_not_start_a_publish_task() -> None:
+    # Arrange
+    app = _app({"mode": "dev"})
+
+    # Act
+    with patch("port_ocean.ocean.DefinitionPublisher") as publisher:
+        app._start_definitions_publish()
+
+    # Assert
+    assert app._definitions_publish_task is None
+    publisher.assert_not_called()
+
+
 async def test_dev_mode_publishes_in_the_background() -> None:
     # Arrange
     app = _app({"mode": "dev", "api_url": "http://fake"})

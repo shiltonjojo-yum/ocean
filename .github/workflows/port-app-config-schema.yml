@@ -85,13 +85,12 @@ jobs:
           . .venv/bin/activate
           pip install -e '../../[cli]'
 
-      - name: Generate port-app-config schemas
+      - name: Export integration definitions
         if: steps.skip.outputs.skip != 'true'
         working-directory: ${{ format('integrations/{0}', matrix.folder) }}
         run: |
           . .venv/bin/activate
-          ocean port-app-config schema -o /tmp/port-app-config-schema.json
-          ocean port-app-config schema -f ui -o /tmp/port-app-config-ui-schema.json
+          ocean definitions export -o /tmp/integration-definitions
 
   # Stable check name for branch protection. Matrix jobs are named
   # "schema / <integration>" and cannot be required individually.

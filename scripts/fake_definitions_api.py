@@ -30,8 +30,3 @@ async def catalog_probe(integration_type: str, version: str) -> dict[str, bool]:
     if not any(key[:2] == (integration_type, version) for key in published):
         raise HTTPException(status_code=404)
     return {"ok": True}
-
-
-@app.get("/published")
-async def list_published() -> list[str]:
-    return [f"{t}@{v} {d}" for t, v, d in published]

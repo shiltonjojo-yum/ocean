@@ -44,7 +44,7 @@ def _api(in_catalog: bool | None = False) -> MagicMock:
 
 def _publisher(
     settings: DefinitionsPublishSettings,
-    api: MagicMock | None,
+    api: MagicMock,
     registry: dict[str, IntegrationDefinitionSpec] | None = None,
     sleeps: list[float] | None = None,
 ) -> DefinitionPublisher:
@@ -90,18 +90,6 @@ async def test_off_mode_publishes_nothing_and_does_not_probe() -> None:
     api.put_definition.assert_not_called()
 
 
-async def test_non_off_mode_without_api_url_is_skipped() -> None:
-    # Arrange
-    api = _api()
-
-    # Act
-    result = await _publish(_publisher(_settings(api_url=None), api))
-
-    # Assert
-    assert result.skipped_reason == "no api_url"
-    api.put_definition.assert_not_called()
-
-
 async def test_dev_mode_publishes_without_probing() -> None:
     # Arrange
     api = _api()
@@ -141,7 +129,7 @@ async def test_auto_mode_publishes_when_not_in_catalog() -> None:
     result = await _publish(_publisher(_settings(mode="auto"), api))
 
     # Assert
-    assert result.ok
+    assert result.skipped_reason is None
     assert result.published == ["a", "b"]
 
 
