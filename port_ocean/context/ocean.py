@@ -185,8 +185,8 @@ class PortOceanContext:
         kind: str,
         change: list[dict[str, Any]],
         user_agent_type: UserAgentType = UserAgentType.exporter,
-    ) -> None:
-        await self.integration.register_raw(kind, change, user_agent_type)
+    ) -> list[Entity]:
+        return await self.integration.register_raw(kind, change, user_agent_type)
 
     async def unregister_raw(
         self,

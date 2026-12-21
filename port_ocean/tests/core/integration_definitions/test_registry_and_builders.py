@@ -15,6 +15,7 @@ from port_ocean.core.integration_definitions.registry import (
 from port_ocean.core.handlers.actions.abstract_executor import AbstractExecutor
 from port_ocean.config.base import SchemaFormat, formatted_field
 from port_ocean.core.handlers.actions.action_input import AbstractActionInput
+from port_ocean.core.handlers.factory_executor.models import FactoryExecutor
 from port_ocean.core.integrations.base import BaseIntegration
 from port_ocean.core.models import IntegrationRun
 from port_ocean.core.handlers.port_app_config.api import APIPortAppConfig
@@ -153,6 +154,38 @@ def test_actions_builder_returns_none_without_declared_actions(tmp_path: Path) -
     # Act / Assert
     assert DEFINITIONS["actions"].build(BaseIntegration, tmp_path) is None
     assert DEFINITIONS["actions"].build(Integration, tmp_path) is None
+
+
+def test_factory_executor_builder_returns_none_by_default(tmp_path: Path) -> None:
+    # Act / Assert
+    assert DEFINITIONS["factory_executor"].build(BaseIntegration, tmp_path) is None
+
+
+def test_factory_executor_builder_publishes_the_contract(tmp_path: Path) -> None:
+    # Arrange
+    class ExecutorIntegration(BaseIntegration):
+        factory_executor = FactoryExecutor(title="Demo", start=_RunExecutor)
+        action_executors = [_RunExecutor]
+
+    # Act
+    definition = DEFINITIONS["factory_executor"].build(ExecutorIntegration, tmp_path)
+
+    # Assert
+    assert definition is not None
+    assert definition["actions"]["start"] == "run"
+    assert definition["settingsSchema"]["required"] == ["message"]
+
+
+def test_factory_executor_builder_requires_actions_to_be_listed(
+    tmp_path: Path,
+) -> None:
+    # Arrange
+    class ExecutorIntegration(BaseIntegration):
+        factory_executor = FactoryExecutor(title="Demo", start=_RunExecutor)
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="action_executors"):
+        DEFINITIONS["factory_executor"].build(ExecutorIntegration, tmp_path)
 
 
 def test_port_app_config_builders_return_schemas(tmp_path: Path) -> None:

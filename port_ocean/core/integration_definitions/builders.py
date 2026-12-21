@@ -55,6 +55,24 @@ def build_port_app_config_ui(
     return build_port_app_config_ui_schema(config_class)
 
 
+def build_factory_executor(
+    integration_class: type[BaseIntegration], path: Path
+) -> dict[str, Any] | None:
+    contract = integration_class.factory_executor
+    if contract is None:
+        return None
+    unlisted = [
+        executor.ACTION_NAME
+        for executor in contract.executors
+        if executor not in integration_class.action_executors
+    ]
+    if unlisted:
+        raise ValueError(
+            f"Factory executor actions {unlisted} must be listed in action_executors"
+        )
+    return contract.to_definition()
+
+
 def _formats(schema: Any) -> set[str]:
     if isinstance(schema, list):
         return set().union(*map(_formats, schema))

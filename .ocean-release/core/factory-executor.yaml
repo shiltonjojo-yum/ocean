@@ -1,0 +1,3 @@
+bump: minor
+changelog-type: feature
+changelog: Added the FactoryExecutor contract (start, resume and cancel actions, pinned inputs and instructions) that an integration sets as `factory_executor` to run as a factory executor, published as the `factory_executor` definition. `ocean.register_raw` now returns the registered entities, and `agent_links_from_entities` derives the `agent` and `agentSession` run-output links from the `_agent` and `_agent_session` entities an action registered
