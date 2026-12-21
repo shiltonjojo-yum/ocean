@@ -57,14 +57,14 @@ class DefinitionPublisher:
             return "no version"
         if self._settings.mode == "dev":
             return None
-        in_catalog = await self._api_client.is_in_catalog(integration_type, version)
-        if in_catalog is None:
+        first_party = await self._api_client.is_first_party(integration_type)
+        if first_party is None:
             logger.warning(
-                f"Could not tell whether {integration_type}@{version} is in the "
-                "catalog, skipping definitions publishing"
+                f"Could not tell whether {integration_type} is a first-party "
+                "integration, skipping definitions publishing"
             )
-            return "catalog probe failed"
-        return "version is in the catalog" if in_catalog else None
+            return "first-party check failed"
+        return "first-party integration" if first_party else None
 
     async def _put_with_retry(
         self,

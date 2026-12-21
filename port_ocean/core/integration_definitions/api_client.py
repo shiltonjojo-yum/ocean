@@ -36,29 +36,37 @@ class DefinitionsApiClient:
         self._base_url = base_url.rstrip("/")
         self._headers_provider = headers_provider
 
-    async def is_in_catalog(self, integration_type: str, version: str) -> bool | None:
-        """Whether (type, version) is in Port's integration catalog.
+    async def is_first_party(self, integration_type: str) -> bool | None:
+        """Whether ``integration_type`` is a Port first-party integration.
 
-        True on 200, False on 404, None when it could not be determined (any
-        other status, or a network failure). Callers must not publish on None.
+        Returns the ``firstParty`` boolean on 200, or None when it could not be
+        determined (non-200, invalid body, or a network failure). Callers must
+        not publish on None.
         """
-        url = f"{self._base_url}/integration/{integration_type}/port-app-config/schema"
+        url = f"{self._base_url}/integration/{integration_type}/first-party"
         try:
             response = await self._client.get(
                 url,
-                params={"version": version},
                 headers=await self._headers_provider(),
             )
         except (httpx.HTTPError, OSError) as error:
-            logger.warning(f"Could not probe the integration catalog: {error}")
+            logger.warning(f"Could not check first-party status: {error}")
             return None
-        if response.status_code == 200:
-            return True
-        if response.status_code == 404:
-            return False
+        if response.status_code != 200:
+            logger.warning(
+                f"Unexpected first-party status {response.status_code} "
+                f"for {integration_type}"
+            )
+            return None
+        try:
+            payload = response.json()
+        except ValueError as error:
+            logger.warning(f"Invalid first-party response body: {error}")
+            return None
+        if isinstance(payload, dict) and isinstance(payload.get("firstParty"), bool):
+            return payload["firstParty"]
         logger.warning(
-            f"Unexpected catalog probe status {response.status_code} "
-            f"for {integration_type}@{version}"
+            f"Missing boolean 'firstParty' in response for {integration_type}"
         )
         return None
 

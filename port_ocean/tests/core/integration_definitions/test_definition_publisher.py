@@ -35,9 +35,9 @@ def _settings(**overrides: Any) -> DefinitionsPublishSettings:
     return DefinitionsPublishSettings(**{**values, **overrides})
 
 
-def _api(in_catalog: bool | None = False) -> MagicMock:
+def _api(first_party: bool | None = False) -> MagicMock:
     api = MagicMock(spec=DefinitionsApiClient)
-    api.is_in_catalog = AsyncMock(return_value=in_catalog)
+    api.is_first_party = AsyncMock(return_value=first_party)
     api.put_definition = AsyncMock()
     return api
 
@@ -86,7 +86,7 @@ async def test_off_mode_publishes_nothing_and_does_not_probe() -> None:
 
     # Assert
     assert result.skipped_reason == "mode is off"
-    api.is_in_catalog.assert_not_called()
+    api.is_first_party.assert_not_called()
     api.put_definition.assert_not_called()
 
 
@@ -99,19 +99,19 @@ async def test_dev_mode_publishes_without_probing() -> None:
 
     # Assert
     assert result.published == ["a", "b"]
-    api.is_in_catalog.assert_not_called()
+    api.is_first_party.assert_not_called()
     api.put_definition.assert_any_await("demo", "a", "1.0.0", {"a": 1})
 
 
 @pytest.mark.parametrize(
-    ("in_catalog", "reason"),
-    [(True, "version is in the catalog"), (None, "catalog probe failed")],
+    ("first_party", "reason"),
+    [(True, "first-party integration"), (None, "first-party check failed")],
 )
-async def test_auto_mode_skips_when_in_catalog_or_unknown(
-    in_catalog: bool | None, reason: str
+async def test_auto_mode_skips_when_first_party_or_unknown(
+    first_party: bool | None, reason: str
 ) -> None:
     # Arrange
-    api = _api(in_catalog)
+    api = _api(first_party)
 
     # Act
     result = await _publish(_publisher(_settings(mode="auto"), api))
@@ -121,7 +121,7 @@ async def test_auto_mode_skips_when_in_catalog_or_unknown(
     api.put_definition.assert_not_called()
 
 
-async def test_auto_mode_publishes_when_not_in_catalog() -> None:
+async def test_auto_mode_publishes_when_not_first_party() -> None:
     # Arrange
     api = _api(False)
 

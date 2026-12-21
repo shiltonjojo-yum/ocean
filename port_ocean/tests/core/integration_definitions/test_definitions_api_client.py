@@ -21,32 +21,41 @@ def _client(handler: httpx.MockTransport) -> DefinitionsApiClient:
 
 
 @pytest.mark.parametrize(
-    ("status", "expected"),
-    [(200, True), (404, False), (500, None), (401, None)],
+    ("status", "body", "expected"),
+    [
+        (200, {"ok": True, "firstParty": True}, True),
+        (200, {"ok": True, "firstParty": False}, False),
+        (200, {"ok": True}, None),
+        (500, None, None),
+        (401, None, None),
+    ],
 )
-async def test_is_in_catalog_maps_status_codes(
-    status: int, expected: bool | None
+async def test_is_first_party_maps_responses(
+    status: int, body: dict[str, object] | None, expected: bool | None
 ) -> None:
     # Arrange
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(status)
+        return (
+            httpx.Response(status, json=body)
+            if body is not None
+            else httpx.Response(status)
+        )
 
     client = _client(httpx.MockTransport(handler))
 
     # Act
-    result = await client.is_in_catalog("demo", "1.0.0")
+    result = await client.is_first_party("demo")
 
     # Assert
     assert result is expected
-    assert seen[0].url.path == "/v1/integration/demo/port-app-config/schema"
-    assert seen[0].url.params["version"] == "1.0.0"
+    assert seen[0].url.path == "/v1/integration/demo/first-party"
     assert seen[0].headers["Authorization"] == "Bearer t"
 
 
-async def test_is_in_catalog_returns_none_on_network_failure() -> None:
+async def test_is_first_party_returns_none_on_network_failure() -> None:
     # Arrange
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectTimeout("boom")
@@ -54,7 +63,7 @@ async def test_is_in_catalog_returns_none_on_network_failure() -> None:
     client = _client(httpx.MockTransport(handler))
 
     # Act / Assert
-    assert await client.is_in_catalog("demo", "1.0.0") is None
+    assert await client.is_first_party("demo") is None
 
 
 async def test_put_definition_sends_version_hash_and_content() -> None:
