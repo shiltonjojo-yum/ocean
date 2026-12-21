@@ -57,14 +57,14 @@ class DefinitionPublisher:
             return "no version"
         if self._settings.mode == "dev":
             return None
-        first_party = await self._api_client.is_first_party(integration_type)
-        if first_party is None:
+        native = await self._api_client.is_native(integration_type)
+        if native is None:
             logger.warning(
-                f"Could not tell whether {integration_type} is a first-party "
+                f"Could not tell whether {integration_type} is a native "
                 "integration, skipping definitions publishing"
             )
-            return "first-party check failed"
-        return "first-party integration" if first_party else None
+            return "native check failed"
+        return "native integration" if native else None
 
     async def _put_with_retry(
         self,

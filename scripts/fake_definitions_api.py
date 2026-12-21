@@ -4,8 +4,8 @@
     OCEAN__DEFINITIONS_PUBLISH__MODE=dev \
     OCEAN__DEFINITIONS_PUBLISH__API_URL=http://localhost:8099 ocean sail ...
 
-Every PUT is printed and kept in memory; GET /integration/<type>/first-party
-answers ``{"ok": true, "firstParty": false}`` unless the type is in ``first_party_types``.
+Every PUT is printed and kept in memory; GET /integration/<type>/is-native
+answers ``{"ok": true, "isNative": false}`` unless the type is in ``native_types``.
 """
 
 from typing import Any
@@ -14,7 +14,7 @@ from fastapi import FastAPI
 
 app = FastAPI()
 published: dict[tuple[str, str, str], dict[str, Any]] = {}
-first_party_types: set[str] = set()
+native_types: set[str] = set()
 
 
 @app.put("/integration/{integration_type}/definitions/{definition_type}")
@@ -26,6 +26,6 @@ async def put_definition(
     return {"status": "ok"}
 
 
-@app.get("/integration/{integration_type}/first-party")
-async def is_first_party(integration_type: str) -> dict[str, bool]:
-    return {"ok": True, "firstParty": integration_type in first_party_types}
+@app.get("/integration/{integration_type}/is-native")
+async def is_native(integration_type: str) -> dict[str, bool]:
+    return {"ok": True, "isNative": integration_type in native_types}

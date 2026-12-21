@@ -36,38 +36,36 @@ class DefinitionsApiClient:
         self._base_url = base_url.rstrip("/")
         self._headers_provider = headers_provider
 
-    async def is_first_party(self, integration_type: str) -> bool | None:
-        """Whether ``integration_type`` is a Port first-party integration.
+    async def is_native(self, integration_type: str) -> bool | None:
+        """Whether ``integration_type`` is a Port native integration.
 
-        Returns the ``firstParty`` boolean on 200, or None when it could not be
+        Returns the ``isNative`` boolean on 200, or None when it could not be
         determined (non-200, invalid body, or a network failure). Callers must
         not publish on None.
         """
-        url = f"{self._base_url}/integration/{integration_type}/first-party"
+        url = f"{self._base_url}/integration/{integration_type}/is-native"
         try:
             response = await self._client.get(
                 url,
                 headers=await self._headers_provider(),
             )
         except (httpx.HTTPError, OSError) as error:
-            logger.warning(f"Could not check first-party status: {error}")
+            logger.warning(f"Could not check native status: {error}")
             return None
         if response.status_code != 200:
             logger.warning(
-                f"Unexpected first-party status {response.status_code} "
+                f"Unexpected native status {response.status_code} "
                 f"for {integration_type}"
             )
             return None
         try:
             payload = response.json()
         except ValueError as error:
-            logger.warning(f"Invalid first-party response body: {error}")
+            logger.warning(f"Invalid native response body: {error}")
             return None
-        if isinstance(payload, dict) and isinstance(payload.get("firstParty"), bool):
-            return payload["firstParty"]
-        logger.warning(
-            f"Missing boolean 'firstParty' in response for {integration_type}"
-        )
+        if isinstance(payload, dict) and isinstance(payload.get("isNative"), bool):
+            return payload["isNative"]
+        logger.warning(f"Missing boolean 'isNative' in response for {integration_type}")
         return None
 
     async def put_definition(

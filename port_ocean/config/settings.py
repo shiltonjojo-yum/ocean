@@ -208,7 +208,8 @@ class DefinitionsPublishSettings(BaseOceanModel):
 
     ``off``  never publishes (default).
     ``dev``  always publishes with the package version.
-    ``auto`` publishes only when the (type, version) is not in the catalog.
+    ``auto`` publishes only when Port says the integration type is not native
+    (custom or private), via the integration service ``is-native`` API.
 
     Until the real Port endpoint exists, any mode other than ``off`` also needs
     ``api_url`` (a fake API); without it nothing is published.
