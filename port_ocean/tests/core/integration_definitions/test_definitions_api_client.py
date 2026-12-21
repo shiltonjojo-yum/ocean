@@ -7,7 +7,6 @@ from port_ocean.core.integration_definitions.api_client import (
     DefinitionsApiClient,
     DefinitionsApiError,
 )
-from port_ocean.core.integration_definitions.registry import content_hash
 
 
 async def _headers() -> dict[str, str]:
@@ -66,7 +65,7 @@ async def test_is_native_returns_none_on_network_failure() -> None:
     assert await client.is_native("demo") is None
 
 
-async def test_put_definition_sends_version_hash_and_content() -> None:
+async def test_put_definition_sends_version_and_content() -> None:
     # Arrange
     seen: list[httpx.Request] = []
 
@@ -83,11 +82,7 @@ async def test_put_definition_sends_version_hash_and_content() -> None:
     # Assert
     assert seen[0].method == "PUT"
     assert seen[0].url.path == "/v1/integration/demo/definitions/actions"
-    assert json.loads(seen[0].content) == {
-        "version": "1.0.0",
-        "contentHash": content_hash(content),
-        "content": content,
-    }
+    assert json.loads(seen[0].content) == {"version": "1.0.0", "content": content}
 
 
 @pytest.mark.parametrize(
