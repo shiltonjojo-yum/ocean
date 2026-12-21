@@ -12,8 +12,6 @@ from collections.abc import Awaitable, Callable
 import httpx
 from loguru import logger
 
-from port_ocean.core.integration_definitions.registry import content_hash
-
 HeadersProvider = Callable[[], Awaitable[dict[str, str]]]
 
 
@@ -80,11 +78,7 @@ class DefinitionsApiClient:
             f"{self._base_url}/integration/{integration_type}"
             f"/definitions/{definition_type}"
         )
-        body = {
-            "version": version,
-            "contentHash": content_hash(content),
-            "content": content,
-        }
+        body = {"version": version, "content": content}
         try:
             response = await self._client.put(
                 url, json=body, headers=await self._headers_provider()
